@@ -16,7 +16,7 @@
 ## 기술 스택
 
 - Next.js (App Router, TypeScript) + Tailwind CSS
-- Supabase (로그인, 데이터 저장) · 아직 연결 전
+- Supabase (로그인, 데이터 저장) · 클라이언트는 `lib/supabase/`, 테이블은 `supabase/migrations/`. 연결 상태는 `/status`에서 확인
 - Vercel 배포: `main`에 합쳐지면 자동으로 배포됩니다 (timetable-hanpan.vercel.app)
 - 로그인은 보호자 Google 로그인, Google 캘린더는 한 방향(앱 → Google) 연동이 초안 결정입니다 (PRD 참고)
 
@@ -24,6 +24,10 @@
 
 - `app/` 화면과 라우트 (App Router)
 - `public/` 이미지 등 정적 파일
+- `lib/supabase/` Supabase 클라이언트 (`client.ts` 브라우저용, `server.ts` 서버용, `proxy.ts` 세션 갱신)
+- `proxy.ts` 요청마다 로그인 세션을 갱신합니다 (Next.js 16에서 middleware 대신 proxy)
+- `supabase/migrations/` 데이터베이스 테이블 정의 SQL. 테이블을 바꿀 때는 새 파일을 추가합니다
+- `.env.example` 필요한 환경 변수 목록
 - `docs/` 기획 문서 (번호 순서 유지: 01, 02, 03, 04 …)
 - `.claude/launch.json` Claude 미리보기용 개발 서버 설정 (`npm run dev`, 3000번 포트)
 - 경로 별칭 `@/*`는 저장소 루트를 가리킵니다 (예: `@/app/...`)
