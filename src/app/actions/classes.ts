@@ -1,0 +1,131 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import {
+  CLASS_KINDS,
+  HOURS,
+  MINUTES,
+  type RuleInput,
+} from "@/lib/class-options";
+import { createClient } from "@/lib/supabase/server";
+import { formatDate, getTerm, isValidDate } from "@/lib/terms";
+
+export type ClassFormValues = {
+  name: string;
+  kind: string;
+  institution: string;
+  location: string;
+  start: string;
+  end: string;
+  rules: RuleInput[];
+};
+
+export type NewClassState = { error?: string; values?: ClassFormValues };
+
+function readTime(h: FormDataEntryValue | undefined, m: FormDataEntryValue | undefined) {
+  const hh = String(h ?? "");
+  const mm = String(m ?? "");
+  // 10분 단위가 아닌 값은 받지 않는다 (D10)
+  if (!HOURS.includes(hh) || !MINUTES.includes(mm)) return null;
+  return `${hh}:${mm}`;
+}
+
+// 수업 저장(S4): 수업·규칙·회차를 DB 함수 하나로 함께 저장한다 (D11).
+export async function createClass(
+  _prev: NewClassState,
+  formData: FormData,
+): Promise<NewClassState> {
+  const termId = String(formData.get("termId") ?? "");
+  const weekdays = formData.getAll("weekday");
+  const startH = formData.getAll("startH");
+  const startM = formData.getAll("startM");
+  const endH = formData.getAll("endH");
+  const endM = formData.getAll("endM");
+
+  const rules: RuleInput[] = [];
+  let badTime = false;
+  for (let i = 0; i < weekdays.length; i++) {
+    const start = readTime(startH[i], startM[i]);
+    const end = readTime(endH[i], endM[i]);
+    if (!start || !end) badTime = true;
+    rules.push({
+      weekday: Number(weekdays[i]),
+      start: start ?? "",
+      end: end ?? "",
+    });
+  }
+
+  const values: ClassFormValues = {
+    name: String(formData.get("name") ?? "").trim(),
+    kind: String(formData.get("kind") ?? ""),
+    institution: String(formData.get("institution") ?? "").trim(),
+    location: String(formData.get("location") ?? "").trim(),
+    start: String(formData.get("start") ?? ""),
+    end: String(formData.get("end") ?? ""),
+    rules,
+  };
+  const fail = (error: string): NewClassState => ({ error, values });
+
+  // 내 자녀의 기간인지 확인 (RLS가 남의 기간은 돌려주지 않는다)
+  const term = /^[0-9a-f-]{36}$/i.test(termId) ? await getTerm(termId) : null;
+  if (!term) return fail("기간을 찾을 수 없습니다.");
+
+  if (!values.name) return fail("수업명을 입력해 주세요.");
+  if (!CLASS_KINDS.some((k) => k.value === values.kind)) {
+    return fail("유형(정규/특강/방과후)을 골라 주세요.");
+  }
+  if (rules.length === 0) return fail("요일을 1개 이상 추가해 주세요.");
+  if (rules.some((r) => !Number.isInteger(r.weekday) || r.weekday < 1 || r.weekday > 7)) {
+    return fail("요일을 골라 주세요.");
+  }
+  if (badTime) return fail("시각은 10분 단위로 골라 주세요.");
+  if (rules.some((r) => r.end <= r.start)) {
+    return fail("종료 시각은 시작 시각보다 늦어야 합니다.");
+  }
+  // 같은 요일 행끼리 시간이 겹치면 같은 수업이 두 번 잡히므로 막는다
+  for (let i = 0; i < rules.length; i++) {
+    for (let j = i + 1; j < rules.length; j++) {
+      const a = rules[i];
+      const b = rules[j];
+      if (a.weekday === b.weekday && a.start < b.end && b.start < a.end) {
+        return fail("같은 요일의 시간이 겹칩니다.");
+      }
+    }
+  }
+  if (!isValidDate(values.start) || !isValidDate(values.end)) {
+    return fail("개강일과 종강일을 입력해 주세요.");
+  }
+  if (values.end < values.start) {
+    return fail("종강일이 개강일보다 앞설 수 없습니다.");
+  }
+  if (values.start < term.start_date || values.end > term.end_date) {
+    return fail(
+      `개강일·종강일은 기간(${formatDate(term.start_date)} ~ ${formatDate(term.end_date)}) 안이어야 합니다.`,
+    );
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_class_with_sessions", {
+    p_term_id: term.id,
+    p_name: values.name,
+    p_kind: values.kind,
+    p_institution: values.institution,
+    p_location: values.location,
+    p_start_date: values.start,
+    p_end_date: values.end,
+    p_rules: rules.map((r) => ({
+      weekday: r.weekday,
+      start_time: r.start,
+      end_time: r.end,
+    })),
+  });
+
+  if (error || !data) {
+    return fail("저장하지 못했습니다. 다시 시도해 주세요.");
+  }
+
+  const { session_count } = data as { session_count: number };
+  redirect(
+    `/timetable?child=${term.child_id}&term=${term.id}&created=${session_count}`,
+  );
+}

@@ -25,7 +25,7 @@ async function TimetablePlaceholder({
 }: {
   searchParams: PageProps<"/timetable">["searchParams"];
 }) {
-  const { child: childId, term: termId } = await searchParams;
+  const { child: childId, term: termId, created } = await searchParams;
 
   if (typeof childId !== "string" || typeof termId !== "string") {
     return (
@@ -52,8 +52,21 @@ async function TimetablePlaceholder({
       <p className="text-sm text-zinc-600">
         {formatDate(term.start_date)} ~ {formatDate(term.end_date)}
       </p>
+      {typeof created === "string" && /^\d+$/.test(created) && (
+        <p role="status" className="mt-4 rounded bg-green-50 p-3 text-sm text-green-800">
+          회차 {created}개 생성
+        </p>
+      )}
       <p className="mt-4 rounded border border-dashed border-zinc-400 p-6 text-center text-sm text-zinc-600">
-        빈 시간표예요. 주간 시간표는 다음 단계(S5)에서 만들어요.
+        주간 시간표는 다음 단계(S5)에서 만들어요.
+      </p>
+      <p className="mt-4">
+        <Link
+          href={`/classes/new?term=${term.id}`}
+          className="rounded border border-zinc-400 px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        >
+          수업 추가
+        </Link>
       </p>
     </>
   );

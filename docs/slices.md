@@ -37,7 +37,7 @@
 | S1 | 보호자가 Google로 로그인한다 | MVP 필수 | [O] |
 | S2 | 첫째를 등록한다 | MVP 필수 | [O] |
 | S3 | 첫째의 겨울방학을 만든다 | MVP 필수 | [O] |
-| S4 | 정규 수업을 직접 입력한다 | MVP 필수 | [ ] |
+| S4 | 정규 수업을 직접 입력한다 | MVP 필수 | [O] |
 | S5 | 이번 주 시간표를 본다 | MVP 필수 | [ ] |
 | S6 | Google 캘린더를 연결한다 | MVP 필수 | [ ] |
 | S7 | 등록한 수업이 Google 캘린더에 10분 전 알림과 함께 들어간다 | MVP 필수 | [ ] |
@@ -127,9 +127,9 @@
   - `schedule_rules` (id, class_id, weekday(1~7), single_date(S10), start_time, end_time, valid_from, valid_to)
   - `sessions` (id, class_id, rule_id, original_date, starts_at, ends_at, status(scheduled/cancelled/deleted), is_modified, makeup_of_session_id, version, created_at, updated_at)
 - **권한:** 보호자는 자기 자녀의 기간에만 수업을 만들고, 자기 수업·회차만 본다.
-- **완료 조건:** 위 예시를 저장하면 "회차 N개 생성"이 보이고 시간표로 돌아간다. Supabase `sessions`에서 2027-01-01 이후 첫 월요일부터 2027-02-26(금)까지의 회차가 요일별 시각대로 저장되어 있다. 17:05처럼 10분 단위가 아닌 시각은 고를 수 없다. 종강일을 기간 밖으로 넣으면 오류가 보인다.
+- **완료 조건:** 위 예시를 개강일 2027-01-04(월)로 저장하면 "회차 N개 생성"이 보이고 시간표로 돌아간다. Supabase `sessions`에서 2027-01-04(월)부터 2027-02-26(금)까지의 회차 24개가 요일별 시각대로 저장되어 있다. 17:05처럼 10분 단위가 아닌 시각은 고를 수 없다. 종강일을 기간 밖으로 넣으면 오류가 보인다.
 - **PRD 기준:** F2(직접 입력) · 화면 "수업 등록" · R1, R7 · D08, D10, D11
-- **상태:** [ ]
+- **상태:** [O]
 
 ### S5. 이번 주 시간표를 본다 · MVP 필수
 
