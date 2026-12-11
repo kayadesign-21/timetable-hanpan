@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { homePath } from "@/lib/children";
 import { createClient } from "@/lib/supabase/server";
 
 // Google 로그인에서 돌아오는 주소(S1).
@@ -35,7 +36,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}/login?error=save`);
   }
 
-  // S1에는 아직 자녀 표가 없으므로 항상 자녀 추가 화면으로 간다.
-  // S2에서 "자녀가 있으면 /timetable"을 추가한다.
-  return NextResponse.redirect(`${origin}/children/new`);
+  // 자녀가 없으면 /children/new, 있으면 /children (S5에서 /timetable로 바꾼다).
+  return NextResponse.redirect(`${origin}${await homePath(supabase)}`);
 }
