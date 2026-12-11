@@ -36,6 +36,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}/login?error=save`);
   }
 
-  // 자녀가 없으면 /children/new, 있으면 /children (S5에서 /timetable로 바꾼다).
+  // 자녀가 없으면 /children/new, 있으면 /timetable.
   return NextResponse.redirect(`${origin}${await homePath(supabase)}`);
 }

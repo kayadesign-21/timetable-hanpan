@@ -45,7 +45,7 @@ export async function getChild(childId: string): Promise<Child | null> {
   return data;
 }
 
-// 로그인 후·첫 화면에서 갈 곳. S5에서 자녀가 있으면 /timetable로 바꾼다.
+// 로그인 후·첫 화면에서 갈 곳. 자녀가 없으면 자녀 추가, 있으면 주간 시간표(D09).
 export async function homePath(
   client?: Awaited<ReturnType<typeof createClient>>,
 ) {
@@ -53,5 +53,5 @@ export async function homePath(
   const { count } = await supabase
     .from("children")
     .select("id", { count: "exact", head: true });
-  return count && count > 0 ? "/children" : "/children/new";
+  return count && count > 0 ? "/timetable" : "/children/new";
 }
