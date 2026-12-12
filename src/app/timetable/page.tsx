@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import {
+  CALENDAR_STATUS_LABEL,
+  getCalendarConnection,
+} from "@/lib/calendar-connection";
 import { listChildren } from "@/lib/children";
 import { addDays, formatMonthDay, todayInSeoul } from "@/lib/dates";
 import { formatDate, isValidDate, listTerms } from "@/lib/terms";
@@ -96,13 +100,27 @@ async function Timetable({
     redirect(`/timetable?${q}`);
   }
 
-  const blocks = await listWeekBlocks(term.id, week);
+  const [blocks, calendar] = await Promise.all([
+    listWeekBlocks(term.id, week),
+    getCalendarConnection(),
+  ]);
   const { first, last } = termWeeks(term);
   const href = (w: string) =>
     `/timetable?child=${child.id}&term=${term.id}&week=${w}`;
 
   return (
     <>
+      <p data-testid="calendar-line" className="mb-3 text-sm text-zinc-600">
+        캘린더: {CALENDAR_STATUS_LABEL[calendar.status]}
+        {calendar.status !== "connected" && (
+          <>
+            {" · "}
+            <Link href="/settings/calendar" className="underline">
+              {calendar.status === "needs_reconnect" ? "다시 연결하기" : "연결하기"}
+            </Link>
+          </>
+        )}
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <ChildTitle nickname={child.nickname} color={child.color} />
