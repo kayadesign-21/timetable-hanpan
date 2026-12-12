@@ -45,14 +45,23 @@ function layoutDay(blocks: WeekBlock[]) {
   return placed;
 }
 
+// 반영 완료는 표시하지 않고, 반영 중·실패만 작게 붙인다 (S8)
+function syncText(sync: WeekBlock["sync"]) {
+  if (sync === "pending" || sync === "syncing") return "반영 중";
+  if (sync === "failed") return "실패";
+  return null;
+}
+
 export function WeekGrid({
   weekMonday,
   blocks,
   today,
+  showSync,
 }: {
   weekMonday: string;
   blocks: WeekBlock[];
   today: string;
+  showSync: boolean; // 캘린더가 연결된 경우에만 반영 상태를 보여준다
 }) {
   // 범위 밖 회차가 있으면 격자를 넓힌다 (D10)
   const startHour = Math.min(
@@ -138,6 +147,16 @@ export function WeekGrid({
                   <div className="text-zinc-600">
                     {block.start}~{block.end}
                   </div>
+                  {showSync && syncText(block.sync) && (
+                    <div
+                      data-testid="block-sync"
+                      className={`text-[10px] ${
+                        block.sync === "failed" ? "text-red-700" : "text-zinc-500"
+                      }`}
+                    >
+                      {syncText(block.sync)}
+                    </div>
+                  )}
                 </div>
               ),
             )}

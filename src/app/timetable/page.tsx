@@ -191,7 +191,12 @@ async function Timetable({
         </p>
       )}
 
-      <WeekGrid weekMonday={week} blocks={blocks} today={today} />
+      <WeekGrid
+        weekMonday={week}
+        blocks={blocks}
+        today={today}
+        showSync={calendarConnected}
+      />
     </>
   );
 }

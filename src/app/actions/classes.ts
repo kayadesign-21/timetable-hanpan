@@ -1,13 +1,15 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import {
   CLASS_KINDS,
   HOURS,
   MINUTES,
   type RuleInput,
 } from "@/lib/class-options";
-import { createClient } from "@/lib/supabase/server";
+import { processPendingSyncs, queueAfterSave } from "@/lib/calendar-sync";
+import { createClient, getCurrentGuardian } from "@/lib/supabase/server";
 import { formatDate, getTerm, isValidDate } from "@/lib/terms";
 
 export type ClassFormValues = {
@@ -125,6 +127,20 @@ export async function createClass(
   }
 
   const { session_count } = data as { session_count: number };
+
+  // 캘린더가 연결되어 있으면 새 회차를 바로 반영한다 (S8, D18).
+  // 반영이 실패해도 수업 저장은 이미 끝났으므로 화면 이동을 막지 않는다.
+  const guardian = await getCurrentGuardian();
+  if (guardian) {
+    try {
+      if (await queueAfterSave(guardian.id)) {
+        after(() => processPendingSyncs(guardian.id));
+      }
+    } catch (e) {
+      console.error("calendar queue failed:", e instanceof Error ? e.message : e);
+    }
+  }
+
   redirect(
     `/timetable?child=${term.child_id}&term=${term.id}&created=${session_count}`,
   );

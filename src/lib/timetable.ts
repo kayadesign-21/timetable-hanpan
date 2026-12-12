@@ -56,6 +56,7 @@ export type WeekBlock = {
   name: string;
   kind: ClassKind;
   status: "scheduled" | "cancelled";
+  sync: "pending" | "syncing" | "synced" | "failed" | null; // Google 반영 상태
   weekday: number; // 1 = 월 … 7 = 일
   start: string; // "HH:MM" (서울)
   end: string;
@@ -67,6 +68,7 @@ type SessionRow = {
   ends_at: string;
   status: "scheduled" | "cancelled" | "deleted";
   classes: { name: string; kind: ClassKind } | null;
+  calendar_syncs: { status: WeekBlock["sync"] } | { status: WeekBlock["sync"] }[] | null;
 };
 
 // 그 주·그 기간의 실제 회차 (삭제 회차 제외, R2). RLS가 내 회차만 돌려준다.
@@ -77,7 +79,9 @@ export async function listWeekBlocks(
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("sessions")
-    .select("id, starts_at, ends_at, status, classes!inner(name, kind, term_id)")
+    .select(
+      "id, starts_at, ends_at, status, classes!inner(name, kind, term_id), calendar_syncs(status)",
+    )
     .eq("classes.term_id", termId)
     .gte("starts_at", `${weekMonday}T00:00:00+09:00`)
     .lt("starts_at", `${addDays(weekMonday, 7)}T00:00:00+09:00`)
@@ -95,6 +99,9 @@ export async function listWeekBlocks(
         name: s.classes.name,
         kind: s.classes.kind,
         status: s.status,
+        sync: (Array.isArray(s.calendar_syncs)
+          ? s.calendar_syncs[0]?.status
+          : s.calendar_syncs?.status) ?? null,
         weekday: isoWeekday(start.date),
         start: start.time,
         // 자정을 넘기는 회차는 그날 끝(24:00)까지만 그린다

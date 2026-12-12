@@ -298,3 +298,18 @@ export async function processPendingSyncs(guardianId: string) {
       .eq("session_id", row.session_id);
   }
 }
+
+// 수업을 저장한 직후(S8): 캘린더가 연결되어 있으면 새 회차를 S7과 같은 방식으로 바로 반영한다.
+// 연결되어 있지 않으면 아무것도 하지 않는다. 시간표는 연결과 관계없이 쓸 수 있다.
+export async function queueAfterSave(guardianId: string) {
+  const admin = createAdminClient();
+  const { data: conn } = await admin
+    .from("calendar_connections")
+    .select("status, calendar_id")
+    .eq("guardian_id", guardianId)
+    .maybeSingle();
+  if (conn?.status !== "connected" || !conn.calendar_id) return false;
+  // 이미 반영한 회차는 건너뛰므로 새 회차만 대기로 올라간다
+  await queueUpcomingSessions(guardianId, false);
+  return true;
+}
