@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
+import { processPendingSyncs, queueUpcomingSessions } from "@/lib/calendar-sync";
 import {
   CALENDAR_SCOPE,
   CALENDAR_STATE_COOKIE,
@@ -49,8 +50,10 @@ export async function GET(request: NextRequest) {
 
     // 이미 캘린더가 있고 살아 있으면 새로 만들지 않는다 (D17)
     let calendarId = existing?.calendar_id ?? null;
+    let newCalendar = false;
     if (!calendarId || !(await calendarExists(token.access_token, calendarId))) {
       calendarId = await createCalendar(token.access_token);
+      newCalendar = true;
     }
 
     const now = new Date().toISOString();
@@ -70,6 +73,11 @@ export async function GET(request: NextRequest) {
       updated_at: now,
     });
     if (connError) throw connError;
+
+    // 연결 직후 모든 자녀의 앞으로의 회차를 반영한다 (D18).
+    // 대기 목록은 지금 만들고, Google로 보내는 일은 응답을 보낸 뒤에 한다.
+    await queueUpcomingSessions(guardian.id, newCalendar);
+    after(() => processPendingSyncs(guardian.id));
 
     return back("connected");
   } catch (e) {

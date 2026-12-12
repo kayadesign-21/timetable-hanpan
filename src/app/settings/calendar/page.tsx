@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import {
   CALENDAR_STATUS_LABEL,
   getCalendarConnection,
+  getSyncSummary,
+  syncLabel,
 } from "@/lib/calendar-connection";
 import { CALENDAR_NAME } from "@/lib/google-calendar";
 import { ConnectButton } from "./connect-button";
@@ -40,7 +43,10 @@ async function CalendarSettings({
   const { result } = await searchParams;
   const message =
     typeof result === "string" ? RESULT_MESSAGE[result] : undefined;
-  const { status, hasCalendar } = await getCalendarConnection();
+  const [{ status, hasCalendar }, sync] = await Promise.all([
+    getCalendarConnection(),
+    getSyncSummary(),
+  ]);
   const connected = status === "connected";
 
   return (
@@ -63,14 +69,29 @@ async function CalendarSettings({
         </strong>
       </p>
       {connected && hasCalendar && (
-        <p className="mt-1 text-sm text-zinc-600">
-          연결된 캘린더: {CALENDAR_NAME}
-        </p>
+        <>
+          <p className="mt-1 text-sm text-zinc-600">
+            연결된 캘린더: {CALENDAR_NAME}
+          </p>
+          <p className="mt-3">
+            일정 반영: <strong data-testid="sync-status">{syncLabel(sync)}</strong>
+          </p>
+          <AutoRefresh active={sync.pending > 0} />
+        </>
       )}
       {status === "needs_reconnect" && (
         <p className="mt-1 text-sm text-zinc-600">
           Google 권한이 끊겼어요. 다시 연결해 주세요.
         </p>
+      )}
+
+      {connected && (
+        <div className="mt-6 text-sm text-zinc-600">
+          <p className="mb-2">
+            일정이 보이지 않거나 다른 Google 계정으로 바꾸려면 다시 연결하세요.
+          </p>
+          <ConnectButton label="다시 연결" />
+        </div>
       )}
 
       {!connected && (

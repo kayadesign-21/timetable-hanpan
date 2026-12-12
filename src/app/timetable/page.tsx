@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import {
   CALENDAR_STATUS_LABEL,
   getCalendarConnection,
+  getSyncSummary,
+  syncLabel,
 } from "@/lib/calendar-connection";
 import { listChildren } from "@/lib/children";
 import { addDays, formatMonthDay, todayInSeoul } from "@/lib/dates";
@@ -100,10 +103,12 @@ async function Timetable({
     redirect(`/timetable?${q}`);
   }
 
-  const [blocks, calendar] = await Promise.all([
+  const [blocks, calendar, sync] = await Promise.all([
     listWeekBlocks(term.id, week),
     getCalendarConnection(),
+    getSyncSummary(),
   ]);
+  const calendarConnected = calendar.status === "connected";
   const { first, last } = termWeeks(term);
   const href = (w: string) =>
     `/timetable?child=${child.id}&term=${term.id}&week=${w}`;
@@ -112,7 +117,14 @@ async function Timetable({
     <>
       <p data-testid="calendar-line" className="mb-3 text-sm text-zinc-600">
         캘린더: {CALENDAR_STATUS_LABEL[calendar.status]}
-        {calendar.status !== "connected" && (
+        {calendarConnected && (
+          <>
+            {" · "}
+            <span data-testid="sync-status">{syncLabel(sync)}</span>
+            <AutoRefresh active={sync.pending > 0} />
+          </>
+        )}
+        {!calendarConnected && (
           <>
             {" · "}
             <Link href="/settings/calendar" className="underline">
