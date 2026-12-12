@@ -13,6 +13,8 @@ import { createClient, getCurrentGuardian } from "@/lib/supabase/server";
 import { formatDate, getTerm, isValidDate } from "@/lib/terms";
 
 export type ClassFormValues = {
+  repeat: "weekly" | "once"; // 반복 / 하루 (S10)
+  date: string; // 하루일 때의 날짜
   name: string;
   kind: string;
   institution: string;
@@ -24,7 +26,10 @@ export type ClassFormValues = {
 
 export type NewClassState = { error?: string; values?: ClassFormValues };
 
-function readTime(h: FormDataEntryValue | undefined, m: FormDataEntryValue | undefined) {
+function readTime(
+  h: FormDataEntryValue | undefined,
+  m: FormDataEntryValue | undefined,
+) {
   const hh = String(h ?? "");
   const mm = String(m ?? "");
   // 10분 단위가 아닌 값은 받지 않는다 (D10)
@@ -57,7 +62,10 @@ export async function createClass(
     });
   }
 
+  const repeat = formData.get("repeat") === "once" ? "once" : "weekly";
   const values: ClassFormValues = {
+    repeat,
+    date: String(formData.get("date") ?? ""),
     name: String(formData.get("name") ?? "").trim(),
     kind: String(formData.get("kind") ?? ""),
     institution: String(formData.get("institution") ?? "").trim(),
@@ -76,8 +84,35 @@ export async function createClass(
   if (!CLASS_KINDS.some((k) => k.value === values.kind)) {
     return fail("유형(정규/특강/방과후)을 골라 주세요.");
   }
+
+  // 하루짜리 일정(S10): 날짜 1개와 시각 1쌍. 수업의 개강·종강일 = 그 날짜.
+  if (repeat === "once") {
+    // 하루 모드에는 요일 칸이 없으므로 시각을 직접 읽는다
+    const start = readTime(startH[0], startM[0]);
+    const end = readTime(endH[0], endM[0]);
+    values.rules = [{ weekday: 0, start: start ?? "", end: end ?? "" }];
+    if (!isValidDate(values.date)) return fail("날짜를 입력해 주세요.");
+    if (values.date < term.start_date || values.date > term.end_date) {
+      return fail(
+        `날짜는 기간(${formatDate(term.start_date)} ~ ${formatDate(term.end_date)}) 안이어야 합니다.`,
+      );
+    }
+    if (!start || !end) return fail("시각은 10분 단위로 골라 주세요.");
+    if (end <= start) return fail("종료 시각은 시작 시각보다 늦어야 합니다.");
+    return save(
+      term,
+      { ...values, start: values.date, end: values.date },
+      [{ single_date: values.date, start_time: start, end_time: end }],
+      fail,
+    );
+  }
+
   if (rules.length === 0) return fail("요일을 1개 이상 추가해 주세요.");
-  if (rules.some((r) => !Number.isInteger(r.weekday) || r.weekday < 1 || r.weekday > 7)) {
+  if (
+    rules.some(
+      (r) => !Number.isInteger(r.weekday) || r.weekday < 1 || r.weekday > 7,
+    )
+  ) {
     return fail("요일을 골라 주세요.");
   }
   if (badTime) return fail("시각은 10분 단위로 골라 주세요.");
@@ -106,6 +141,28 @@ export async function createClass(
     );
   }
 
+  return save(
+    term,
+    values,
+    rules.map((r) => ({
+      weekday: r.weekday,
+      start_time: r.start,
+      end_time: r.end,
+    })),
+    fail,
+  );
+}
+
+type RpcRule =
+  | { weekday: number; start_time: string; end_time: string }
+  | { single_date: string; start_time: string; end_time: string };
+
+async function save(
+  term: { id: string; child_id: string },
+  values: ClassFormValues,
+  rpcRules: RpcRule[],
+  fail: (error: string) => NewClassState,
+): Promise<NewClassState> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_class_with_sessions", {
     p_term_id: term.id,
@@ -115,11 +172,7 @@ export async function createClass(
     p_location: values.location,
     p_start_date: values.start,
     p_end_date: values.end,
-    p_rules: rules.map((r) => ({
-      weekday: r.weekday,
-      start_time: r.start,
-      end_time: r.end,
-    })),
+    p_rules: rpcRules,
   });
 
   if (error || !data) {
@@ -137,7 +190,10 @@ export async function createClass(
         after(() => processPendingSyncs(guardian.id));
       }
     } catch (e) {
-      console.error("calendar queue failed:", e instanceof Error ? e.message : e);
+      console.error(
+        "calendar queue failed:",
+        e instanceof Error ? e.message : e,
+      );
     }
   }
 

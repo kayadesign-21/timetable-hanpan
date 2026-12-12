@@ -38,6 +38,8 @@ export function NewClassForm({
     {},
   );
   const initial: ClassFormValues = state.values ?? {
+    repeat: "weekly",
+    date: termStart,
     name: "",
     kind: "regular",
     institution: "",
@@ -79,6 +81,14 @@ function ClassFields({
   termStart: string;
   termEnd: string;
 }) {
+  const [repeat, setRepeat] = useState(initial.repeat);
+  const [date, setDate] = useState(initial.date);
+  const [onceTime, setOnceTime] = useState<{ start: string; end: string }>(
+    () => ({
+      start: initial.rules[0]?.start || "17:00",
+      end: initial.rules[0]?.end || "18:00",
+    }),
+  );
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
   const [rows, setRows] = useState<Row[]>(() => toRows(initial.rules));
@@ -93,7 +103,10 @@ function ClassFields({
   const removeRow = (key: number) =>
     setRows((rs) => rs.filter((r) => r.key !== key));
 
-  const preview = previewSessions(start, end, rows);
+  const once = repeat === "once";
+  const preview = once
+    ? { count: date ? 1 : 0, first: date, last: date }
+    : previewSessions(start, end, rows);
 
   return (
     // noValidate: 날짜 범위 오류도 브라우저 말풍선이 아니라 아래 오류 문구로 보여준다
@@ -126,6 +139,27 @@ function ClassFields({
         ))}
       </fieldset>
 
+      <fieldset className="flex gap-4">
+        <legend className="mb-1 text-sm font-medium">일정</legend>
+        {(
+          [
+            ["weekly", "반복"],
+            ["once", "하루 (1회성)"],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="flex items-center gap-1">
+            <input
+              type="radio"
+              name="repeat"
+              value={value}
+              checked={repeat === value}
+              onChange={() => setRepeat(value)}
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+
       <div className="flex gap-3">
         <label className="flex flex-1 flex-col gap-1 text-sm font-medium">
           기관 (선택)
@@ -145,95 +179,137 @@ function ClassFields({
         </label>
       </div>
 
-      <div className="flex gap-3">
-        <label className="flex flex-1 flex-col gap-1 text-sm font-medium">
-          개강일
-          <input
-            type="date"
-            name="start"
-            value={start}
-            min={termStart}
-            max={termEnd}
-            onChange={(e) => setStart(e.target.value)}
-            className={inputClass}
-          />
-        </label>
-        <label className="flex flex-1 flex-col gap-1 text-sm font-medium">
-          종강일
-          <input
-            type="date"
-            name="end"
-            value={end}
-            min={termStart}
-            max={termEnd}
-            onChange={(e) => setEnd(e.target.value)}
-            className={inputClass}
-          />
-        </label>
-      </div>
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">요일과 시간</legend>
-        {rows.map((row, i) => (
+      {once ? (
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            날짜
+            <input
+              type="date"
+              name="date"
+              value={date}
+              min={termStart}
+              max={termEnd}
+              onChange={(e) => setDate(e.target.value)}
+              className={inputClass}
+            />
+          </label>
           <div
-            key={row.key}
-            data-testid="rule-row"
+            data-testid="once-time"
             className="flex flex-wrap items-center gap-1 text-sm"
           >
-            <select
-              name="weekday"
-              aria-label={`${i + 1}번째 요일`}
-              value={row.weekday}
-              onChange={(e) =>
-                updateRow(row.key, { weekday: Number(e.target.value) })
-              }
-              className={selectClass}
-            >
-              {WEEKDAYS.map((w) => (
-                <option key={w.value} value={w.value}>
-                  {w.label}
-                </option>
-              ))}
-            </select>
+            <span className="mr-1 font-medium">시간</span>
             <TimeSelect
               prefix="start"
-              label={`${i + 1}번째 시작`}
-              value={row.start}
-              onChange={(v) => updateRow(row.key, { start: v })}
+              label="시작"
+              value={onceTime.start}
+              onChange={(v) => setOnceTime((t) => ({ ...t, start: v }))}
             />
             <span>~</span>
             <TimeSelect
               prefix="end"
-              label={`${i + 1}번째 종료`}
-              value={row.end}
-              onChange={(v) => updateRow(row.key, { end: v })}
+              label="종료"
+              value={onceTime.end}
+              onChange={(v) => setOnceTime((t) => ({ ...t, end: v }))}
             />
-            {rows.length > 1 && (
-              <button
-                type="button"
-                onClick={() => removeRow(row.key)}
-                className="ml-1 text-zinc-600 underline"
-              >
-                빼기
-              </button>
-            )}
           </div>
-        ))}
-        <button
-          type="button"
-          onClick={addRow}
-          className="self-start rounded border border-zinc-400 px-3 py-1 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
-        >
-          + 요일 추가
-        </button>
-      </fieldset>
+        </div>
+      ) : (
+        <>
+          <div className="flex gap-3">
+            <label className="flex flex-1 flex-col gap-1 text-sm font-medium">
+              개강일
+              <input
+                type="date"
+                name="start"
+                value={start}
+                min={termStart}
+                max={termEnd}
+                onChange={(e) => setStart(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <label className="flex flex-1 flex-col gap-1 text-sm font-medium">
+              종강일
+              <input
+                type="date"
+                name="end"
+                value={end}
+                min={termStart}
+                max={termEnd}
+                onChange={(e) => setEnd(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+          </div>
+
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-medium">요일과 시간</legend>
+            {rows.map((row, i) => (
+              <div
+                key={row.key}
+                data-testid="rule-row"
+                className="flex flex-wrap items-center gap-1 text-sm"
+              >
+                <select
+                  name="weekday"
+                  aria-label={`${i + 1}번째 요일`}
+                  value={row.weekday}
+                  onChange={(e) =>
+                    updateRow(row.key, { weekday: Number(e.target.value) })
+                  }
+                  className={selectClass}
+                >
+                  {WEEKDAYS.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {w.label}
+                    </option>
+                  ))}
+                </select>
+                <TimeSelect
+                  prefix="start"
+                  label={`${i + 1}번째 시작`}
+                  value={row.start}
+                  onChange={(v) => updateRow(row.key, { start: v })}
+                />
+                <span>~</span>
+                <TimeSelect
+                  prefix="end"
+                  label={`${i + 1}번째 종료`}
+                  value={row.end}
+                  onChange={(v) => updateRow(row.key, { end: v })}
+                />
+                {rows.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeRow(row.key)}
+                    className="ml-1 text-zinc-600 underline"
+                  >
+                    빼기
+                  </button>
+                )}
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={addRow}
+              className="self-start rounded border border-zinc-400 px-3 py-1 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              + 요일 추가
+            </button>
+          </fieldset>
+        </>
+      )}
 
       <p data-testid="session-preview" className="text-sm text-zinc-700">
         {preview.count > 0 ? (
-          <>
-            회차 {preview.count}개가 만들어집니다 (첫 회차 {preview.first},
-            마지막 회차 {preview.last})
-          </>
+          once ? (
+            <>회차 1개가 만들어집니다 ({preview.first})</>
+          ) : (
+            <>
+              회차 {preview.count}개가 만들어집니다 (첫 회차 {preview.first},
+              마지막 회차 {preview.last})
+            </>
+          )
         ) : (
           "만들어질 회차가 없습니다."
         )}
