@@ -50,12 +50,18 @@ async function TermList({
           ))}
         </ul>
       )}
-      <p className="mt-6">
+      <p className="mt-6 flex flex-wrap gap-2">
         <Link
           href={`/children/${child.id}/terms/new`}
           className="rounded border border-zinc-400 px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
           기간 만들기
+        </Link>
+        <Link
+          href={`/children/${child.id}/terms/import`}
+          className="rounded border border-zinc-400 px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        >
+          학사일정 사진으로 만들기
         </Link>
       </p>
     </>
